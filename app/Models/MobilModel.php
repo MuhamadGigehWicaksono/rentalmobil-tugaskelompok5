@@ -22,13 +22,11 @@ class MobilModel extends Model
         'foto',
     ];
 
-    // Timestamps otomatis (created_at & updated_at)
     protected $useTimestamps = true;
     protected $dateFormat    = 'datetime';
     protected $createdField  = 'created_at';
     protected $updatedField  = 'updated_at';
 
-    // Validasi
     protected $validationRules = [
         'no_polisi'  => 'required|min_length[3]|max_length[15]',
         'nama_mobil' => 'required|min_length[2]|max_length[100]',
@@ -51,33 +49,92 @@ class MobilModel extends Model
     ];
 
     /**
-     * Ambil semua data mobil, opsional dengan pencarian keyword
-     * (contoh penggunaan Query Builder langsung dari Model)
+     * Dipakai halaman beranda agar fungsi lama tetap berjalan.
      */
-    public function getMobil(?string $keyword = null)
+    public function getMobil(?string $keyword = null): array
     {
-        $builder = $this->select('*');
+        $builder = $this->builder();
+        $builder->select('*');
 
-        if ($keyword !== null && $keyword !== '') {
-            $builder = $builder->groupStart()
-                ->like('nama_mobil', $keyword)
-                ->orLike('merk', $keyword)
-                ->orLike('no_polisi', $keyword)
+        if ($keyword !== null && trim($keyword) !== '') {
+            $builder->groupStart()
+                ->like('nama_mobil', trim($keyword))
+                ->orLike('merk', trim($keyword))
+                ->orLike('no_polisi', trim($keyword))
                 ->groupEnd();
         }
 
-        return $builder->orderBy('id_mobil', 'DESC')->findAll();
+        return $builder
+            ->orderBy('id_mobil', 'DESC')
+            ->get()
+            ->getResultArray();
     }
 
     /**
-     * Statistik singkat untuk dashboard/beranda
+     * Pencarian, filter status, dan pengurutan pada halaman admin.
      */
+    private function applyAdminFilters(
+        ?string $keyword,
+        ?string $status,
+        string $sort
+    ): self {
+        if ($keyword !== null && trim($keyword) !== '') {
+            $this->groupStart()
+                ->like('nama_mobil', trim($keyword))
+                ->orLike('merk', trim($keyword))
+                ->orLike('no_polisi', trim($keyword))
+                ->groupEnd();
+        }
+
+        if (in_array($status, ['Tersedia', 'Disewa'], true)) {
+            $this->where('status', $status);
+        }
+
+        switch ($sort) {
+            case 'harga_asc':
+                $this->orderBy('harga_sewa', 'ASC');
+                break;
+            case 'harga_desc':
+                $this->orderBy('harga_sewa', 'DESC');
+                break;
+            case 'nama_asc':
+                $this->orderBy('nama_mobil', 'ASC');
+                break;
+            default:
+                $this->orderBy('id_mobil', 'DESC');
+                break;
+        }
+
+        return $this;
+    }
+
+    public function getFilteredMobil(
+        ?string $keyword = null,
+        ?string $status = null,
+        string $sort = 'terbaru'
+    ): array {
+        return $this->applyAdminFilters($keyword, $status, $sort)->findAll();
+    }
+
+    /**
+     * Mengambil data terfilter dalam bentuk pagination CodeIgniter.
+     */
+    public function getFilteredMobilPaginated(
+        ?string $keyword,
+        ?string $status,
+        string $sort,
+        int $perPage
+    ): array {
+        return $this->applyAdminFilters($keyword, $status, $sort)
+            ->paginate($perPage, 'mobil');
+    }
+
     public function getStats(): array
     {
         return [
-            'total'     => $this->countAllResults(),
-            'tersedia'  => $this->where('status', 'Tersedia')->countAllResults(),
-            'disewa'    => $this->where('status', 'Disewa')->countAllResults(),
+            'total'    => $this->countAllResults(),
+            'tersedia' => $this->where('status', 'Tersedia')->countAllResults(),
+            'disewa'   => $this->where('status', 'Disewa')->countAllResults(),
         ];
     }
 }
