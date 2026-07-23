@@ -3,7 +3,6 @@
 namespace App\Controllers;
 
 use App\Models\MobilModel;
-use CodeIgniter\HTTP\ResponseInterface;
 
 class Mobil extends BaseController
 {
@@ -15,37 +14,81 @@ class Mobil extends BaseController
     }
 
     /**
-     * READ - Menampilkan daftar semua mobil (halaman admin)
+     * READ - Daftar mobil dengan pencarian, filter, dan pengurutan.
      */
     public function index()
     {
-        $keyword = $this->request->getGet('q');
+        $keyword = trim((string) $this->request->getGet('q'));
+        $status  = (string) $this->request->getGet('status');
+        $sort    = (string) ($this->request->getGet('sort') ?: 'terbaru');
+        $perPage = (int) ($this->request->getGet('per_page') ?: 5);
+
+        $allowedSort = ['terbaru', 'harga_asc', 'harga_desc', 'nama_asc'];
+        if (! in_array($sort, $allowedSort, true)) {
+            $sort = 'terbaru';
+        }
+
+        if (! in_array($status, ['', 'Tersedia', 'Disewa'], true)) {
+            $status = '';
+        }
+
+        if (! in_array($perPage, [5, 10, 20], true)) {
+            $perPage = 5;
+        }
+
+        $mobil = $this->mobilModel->getFilteredMobilPaginated(
+            $keyword,
+            $status,
+            $sort,
+            $perPage
+        );
+
+        $pager = $this->mobilModel->pager;
+        $details = $pager->getDetails('mobil');
+        $currentPage = max(1, (int) ($details['currentPage'] ?? 1));
 
         $data = [
-            'title' => 'Kelola Data Mobil',
-            'mobil' => $this->mobilModel->getMobil($keyword),
-            'keyword' => $keyword,
+            'title'       => 'Kelola Data Mobil',
+            'mobil'       => $mobil,
+            'pager'       => $pager,
+            'keyword'     => $keyword,
+            'status'      => $status,
+            'sort'        => $sort,
+            'perPage'     => $perPage,
+            'totalMobil'  => (int) ($details['total'] ?? 0),
+            'startNumber' => (($currentPage - 1) * $perPage) + 1,
         ];
 
         return view('mobil/index', $data);
     }
 
     /**
-     * CREATE - Menampilkan form tambah data
+     * DETAIL - Menampilkan informasi lengkap satu mobil.
      */
+    public function detail($id = null)
+    {
+        $mobil = $this->mobilModel->find($id);
+
+        if ($mobil === null) {
+            return redirect()->to('/mobil')->with('error', 'Data mobil tidak ditemukan.');
+        }
+
+        return view('mobil/detail', [
+            'title' => 'Detail Mobil',
+            'mobil' => $mobil,
+        ]);
+    }
+
     public function create()
     {
         $data = [
-            'title'     => 'Tambah Data Mobil',
+            'title'      => 'Tambah Data Mobil',
             'validation' => \Config\Services::validation(),
         ];
 
         return view('mobil/create', $data);
     }
 
-    /**
-     * Aturan & pesan validasi (dipakai bersama oleh store & update)
-     */
     private function getValidationRules(): array
     {
         return [
@@ -72,9 +115,6 @@ class Mobil extends BaseController
         ];
     }
 
-    /**
-     * CREATE - Menyimpan data baru ke database
-     */
     public function store()
     {
         if (! $this->validate($this->getValidationRules(), $this->getValidationMessages())) {
@@ -87,7 +127,7 @@ class Mobil extends BaseController
         $file = $this->request->getFile('foto');
         if ($file !== null && $file->isValid() && ! $file->hasMoved()) {
             $fotoName = $file->getRandomName();
-            $file->move(WRITEPATH . '../public/uploads', $fotoName);
+            $file->move(FCPATH . 'uploads', $fotoName);
         }
 
         $this->mobilModel->insert([
@@ -103,9 +143,6 @@ class Mobil extends BaseController
         return redirect()->to('/mobil')->with('success', 'Data mobil berhasil ditambahkan.');
     }
 
-    /**
-     * UPDATE - Menampilkan form edit data
-     */
     public function edit($id = null)
     {
         $mobil = $this->mobilModel->find($id);
@@ -114,17 +151,12 @@ class Mobil extends BaseController
             return redirect()->to('/mobil')->with('error', 'Data mobil tidak ditemukan.');
         }
 
-        $data = [
+        return view('mobil/edit', [
             'title' => 'Edit Data Mobil',
             'mobil' => $mobil,
-        ];
-
-        return view('mobil/edit', $data);
+        ]);
     }
 
-    /**
-     * UPDATE - Menyimpan perubahan data ke database
-     */
     public function update($id = null)
     {
         $mobil = $this->mobilModel->find($id);
@@ -142,12 +174,12 @@ class Mobil extends BaseController
         $fotoName = $mobil['foto'];
         $file = $this->request->getFile('foto');
         if ($file !== null && $file->isValid() && ! $file->hasMoved()) {
-            // hapus foto lama jika ada
             if ($fotoName && file_exists(FCPATH . 'uploads/' . $fotoName)) {
                 unlink(FCPATH . 'uploads/' . $fotoName);
             }
+
             $fotoName = $file->getRandomName();
-            $file->move(WRITEPATH . '../public/uploads', $fotoName);
+            $file->move(FCPATH . 'uploads', $fotoName);
         }
 
         $this->mobilModel->update($id, [
@@ -164,8 +196,30 @@ class Mobil extends BaseController
     }
 
     /**
-     * DELETE - Menghapus data mobil
+     * Mengubah status mobil langsung dari halaman daftar.
      */
+    public function updateStatus($id = null)
+    {
+        $mobil = $this->mobilModel->find($id);
+
+        if ($mobil === null) {
+            return redirect()->back()->with('error', 'Data mobil tidak ditemukan.');
+        }
+
+        $status = (string) $this->request->getPost('status');
+
+        if (! in_array($status, ['Tersedia', 'Disewa'], true)) {
+            return redirect()->back()->with('error', 'Status mobil tidak valid.');
+        }
+
+        $this->mobilModel->update($id, ['status' => $status]);
+
+        return redirect()->back()->with(
+            'success',
+            'Status ' . $mobil['nama_mobil'] . ' berhasil diubah menjadi ' . $status . '.'
+        );
+    }
+
     public function delete($id = null)
     {
         $mobil = $this->mobilModel->find($id);
