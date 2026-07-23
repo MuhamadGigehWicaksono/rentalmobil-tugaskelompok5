@@ -73,13 +73,16 @@ class MobilModel extends Model
     /**
      * Pencarian, filter status, dan pengurutan pada halaman admin.
      */
-    private function applyAdminFilters(
-        ?string $keyword,
-        ?string $status,
-        string $sort
-    ): self {
+    public function getFilteredMobil(
+        ?string $keyword = null,
+        ?string $status = null,
+        string $sort = 'terbaru'
+    ): array {
+        $builder = $this->builder();
+        $builder->select('*');
+
         if ($keyword !== null && trim($keyword) !== '') {
-            $this->groupStart()
+            $builder->groupStart()
                 ->like('nama_mobil', trim($keyword))
                 ->orLike('merk', trim($keyword))
                 ->orLike('no_polisi', trim($keyword))
@@ -87,46 +90,25 @@ class MobilModel extends Model
         }
 
         if (in_array($status, ['Tersedia', 'Disewa'], true)) {
-            $this->where('status', $status);
+            $builder->where('status', $status);
         }
 
         switch ($sort) {
             case 'harga_asc':
-                $this->orderBy('harga_sewa', 'ASC');
+                $builder->orderBy('harga_sewa', 'ASC');
                 break;
             case 'harga_desc':
-                $this->orderBy('harga_sewa', 'DESC');
+                $builder->orderBy('harga_sewa', 'DESC');
                 break;
             case 'nama_asc':
-                $this->orderBy('nama_mobil', 'ASC');
+                $builder->orderBy('nama_mobil', 'ASC');
                 break;
             default:
-                $this->orderBy('id_mobil', 'DESC');
+                $builder->orderBy('id_mobil', 'DESC');
                 break;
         }
 
-        return $this;
-    }
-
-    public function getFilteredMobil(
-        ?string $keyword = null,
-        ?string $status = null,
-        string $sort = 'terbaru'
-    ): array {
-        return $this->applyAdminFilters($keyword, $status, $sort)->findAll();
-    }
-
-    /**
-     * Mengambil data terfilter dalam bentuk pagination CodeIgniter.
-     */
-    public function getFilteredMobilPaginated(
-        ?string $keyword,
-        ?string $status,
-        string $sort,
-        int $perPage
-    ): array {
-        return $this->applyAdminFilters($keyword, $status, $sort)
-            ->paginate($perPage, 'mobil');
+        return $builder->get()->getResultArray();
     }
 
     public function getStats(): array
