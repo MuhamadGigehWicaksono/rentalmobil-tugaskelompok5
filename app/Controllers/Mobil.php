@@ -18,45 +18,12 @@ class Mobil extends BaseController
      */
     public function index()
     {
-        $keyword = trim((string) $this->request->getGet('q'));
-        $status  = (string) $this->request->getGet('status');
-        $sort    = (string) ($this->request->getGet('sort') ?: 'terbaru');
-        $perPage = (int) ($this->request->getGet('per_page') ?: 5);
-
-        $allowedSort = ['terbaru', 'harga_asc', 'harga_desc', 'nama_asc'];
-        if (! in_array($sort, $allowedSort, true)) {
-            $sort = 'terbaru';
-        }
-
-        if (! in_array($status, ['', 'Tersedia', 'Disewa'], true)) {
-            $status = '';
-        }
-
-        if (! in_array($perPage, [5, 10, 20], true)) {
-            $perPage = 5;
-        }
-
-        $mobil = $this->mobilModel->getFilteredMobilPaginated(
-            $keyword,
-            $status,
-            $sort,
-            $perPage
-        );
-
-        $pager = $this->mobilModel->pager;
-        $details = $pager->getDetails('mobil');
-        $currentPage = max(1, (int) ($details['currentPage'] ?? 1));
+        $keyword = $this->request->getGet('q');
 
         $data = [
-            'title'       => 'Kelola Data Mobil',
-            'mobil'       => $mobil,
-            'pager'       => $pager,
-            'keyword'     => $keyword,
-            'status'      => $status,
-            'sort'        => $sort,
-            'perPage'     => $perPage,
-            'totalMobil'  => (int) ($details['total'] ?? 0),
-            'startNumber' => (($currentPage - 1) * $perPage) + 1,
+            'title' => 'Kelola Data Mobil',
+            'mobil' => $this->mobilModel->getMobil($keyword),
+            'keyword' => $keyword,
         ];
 
         return view('mobil/index', $data);
@@ -196,30 +163,8 @@ class Mobil extends BaseController
     }
 
     /**
-     * Mengubah status mobil langsung dari halaman daftar.
+     * DELETE - Menghapus data mobil
      */
-    public function updateStatus($id = null)
-    {
-        $mobil = $this->mobilModel->find($id);
-
-        if ($mobil === null) {
-            return redirect()->back()->with('error', 'Data mobil tidak ditemukan.');
-        }
-
-        $status = (string) $this->request->getPost('status');
-
-        if (! in_array($status, ['Tersedia', 'Disewa'], true)) {
-            return redirect()->back()->with('error', 'Status mobil tidak valid.');
-        }
-
-        $this->mobilModel->update($id, ['status' => $status]);
-
-        return redirect()->back()->with(
-            'success',
-            'Status ' . $mobil['nama_mobil'] . ' berhasil diubah menjadi ' . $status . '.'
-        );
-    }
-
     public function delete($id = null)
     {
         $mobil = $this->mobilModel->find($id);
