@@ -18,25 +18,12 @@ class Mobil extends BaseController
      */
     public function index()
     {
-        $keyword = trim((string) $this->request->getGet('q'));
-        $status  = (string) $this->request->getGet('status');
-        $sort    = (string) ($this->request->getGet('sort') ?: 'terbaru');
-
-        $allowedSort = ['terbaru', 'harga_asc', 'harga_desc', 'nama_asc'];
-        if (! in_array($sort, $allowedSort, true)) {
-            $sort = 'terbaru';
-        }
-
-        if (! in_array($status, ['', 'Tersedia', 'Disewa'], true)) {
-            $status = '';
-        }
+        $keyword = $this->request->getGet('q');
 
         $data = [
-            'title'   => 'Kelola Data Mobil',
-            'mobil'   => $this->mobilModel->getFilteredMobil($keyword, $status, $sort),
+            'title' => 'Kelola Data Mobil',
+            'mobil' => $this->mobilModel->getMobil($keyword),
             'keyword' => $keyword,
-            'status'  => $status,
-            'sort'    => $sort,
         ];
 
         return view('mobil/index', $data);
@@ -175,6 +162,9 @@ class Mobil extends BaseController
         return redirect()->to('/mobil')->with('success', 'Data mobil berhasil diperbarui.');
     }
 
+    /**
+     * DELETE - Menghapus data mobil
+     */
     public function delete($id = null)
     {
         $mobil = $this->mobilModel->find($id);
