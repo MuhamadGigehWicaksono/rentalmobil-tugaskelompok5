@@ -18,13 +18,39 @@
 
     <div class="card border-0 shadow-sm mb-4">
         <div class="card-body">
-            <form action="<?= site_url('mobil') ?>" method="get" class="row g-2">
-                <div class="col-sm-8 col-md-6">
-                    <input type="text" name="q" value="<?= esc($keyword ?? '') ?>" class="form-control" placeholder="Cari no. polisi / nama mobil / merk...">
+            <form action="<?= site_url('mobil') ?>" method="get" class="row g-2 align-items-end">
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold">Kata Kunci</label>
+                    <input type="text" name="q" value="<?= esc($keyword ?? '') ?>" class="form-control" placeholder="No. polisi / nama / merk">
                 </div>
-                <div class="col-auto">
-                    <button class="btn btn-outline-brand" type="submit">Cari</button>
-                    <?php if (! empty($keyword)): ?>
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold">Status</label>
+                    <select name="status" class="form-select">
+                        <option value="">Semua status</option>
+                        <option value="Tersedia" <?= ($status ?? '') === 'Tersedia' ? 'selected' : '' ?>>Tersedia</option>
+                        <option value="Disewa" <?= ($status ?? '') === 'Disewa' ? 'selected' : '' ?>>Disewa</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold">Urutkan</label>
+                    <select name="sort" class="form-select">
+                        <option value="terbaru" <?= ($sort ?? '') === 'terbaru' ? 'selected' : '' ?>>Data terbaru</option>
+                        <option value="harga_asc" <?= ($sort ?? '') === 'harga_asc' ? 'selected' : '' ?>>Harga termurah</option>
+                        <option value="harga_desc" <?= ($sort ?? '') === 'harga_desc' ? 'selected' : '' ?>>Harga termahal</option>
+                        <option value="nama_asc" <?= ($sort ?? '') === 'nama_asc' ? 'selected' : '' ?>>Nama A-Z</option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small fw-semibold">Per Halaman</label>
+                    <select name="per_page" class="form-select">
+                        <?php foreach ([5, 10, 20] as $jumlah): ?>
+                            <option value="<?= $jumlah ?>" <?= (int) ($perPage ?? 5) === $jumlah ? 'selected' : '' ?>><?= $jumlah ?> data</option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div class="col-12 d-flex gap-2 mt-3">
+                    <button class="btn btn-outline-brand" type="submit">Terapkan Filter</button>
+                    <?php if (! empty($keyword) || ! empty($status) || ($sort ?? 'terbaru') !== 'terbaru' || (int) ($perPage ?? 5) !== 5): ?>
                         <a href="<?= site_url('mobil') ?>" class="btn btn-outline-secondary">Reset</a>
                     <?php endif; ?>
                 </div>
@@ -70,21 +96,13 @@
                                 <td><?= esc($m['merk']) ?></td>
                                 <td><?= esc($m['tahun']) ?></td>
                                 <td>Rp<?= number_format((float) $m['harga_sewa'], 0, ',', '.') ?></td>
-                                <td style="min-width:165px;">
-                                    <form action="<?= site_url('mobil/status/' . $m['id_mobil']) ?>" method="post">
-                                        <?= csrf_field() ?>
-                                        <select name="status" class="form-select form-select-sm" onchange="this.form.submit()" aria-label="Ubah status <?= esc($m['nama_mobil']) ?>">
-                                            <option value="Tersedia" <?= $m['status'] === 'Tersedia' ? 'selected' : '' ?>>Tersedia</option>
-                                            <option value="Disewa" <?= $m['status'] === 'Disewa' ? 'selected' : '' ?>>Disewa</option>
-                                        </select>
-                                    </form>
+                                <td>
+                                    <span class="badge-status badge-<?= $m['status'] === 'Tersedia' ? 'tersedia' : 'disewa' ?>"><?= esc($m['status']) ?></span>
                                 </td>
                                 <td class="text-end text-nowrap">
                                     <a href="<?= site_url('mobil/detail/' . $m['id_mobil']) ?>" class="btn btn-sm btn-outline-brand">Detail</a>
                                     <a href="<?= site_url('mobil/edit/' . $m['id_mobil']) ?>" class="btn btn-sm btn-outline-secondary">Edit</a>
-                                    <a href="<?= site_url('mobil/delete/' . $m['id_mobil']) ?>"
-                                       class="btn btn-sm btn-outline-danger"
-                                       onclick="return confirm('Hapus data mobil \'<?= esc($m['nama_mobil'], 'js') ?>\'?')">Hapus</a>
+                                    <a href="<?= site_url('mobil/delete/' . $m['id_mobil']) ?>" class="btn btn-sm btn-outline-danger" onclick="return confirm('Hapus data mobil \'<?= esc($m['nama_mobil'], 'js') ?>\'?')">Hapus</a>
                                 </td>
                             </tr>
                         <?php endforeach; ?>
@@ -99,7 +117,9 @@
             Total data sesuai filter: <strong><?= $totalMobil ?? 0 ?></strong>
         </div>
         <div>
-            <?= $pager->only(['q', 'status', 'sort', 'per_page'])->links('mobil', 'bootstrap_full') ?>
+            <?php if (isset($pager)): ?>
+                <?= $pager->only(['q', 'status', 'sort', 'per_page'])->links('mobil', 'bootstrap_full') ?>
+            <?php endif; ?>
         </div>
     </div>
 </div>
