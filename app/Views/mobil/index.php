@@ -40,17 +40,9 @@
                         <option value="nama_asc" <?= ($sort ?? '') === 'nama_asc' ? 'selected' : '' ?>>Nama A-Z</option>
                     </select>
                 </div>
-                <div class="col-md-2">
-                    <label class="form-label small fw-semibold">Per Halaman</label>
-                    <select name="per_page" class="form-select">
-                        <?php foreach ([5, 10, 20] as $jumlah): ?>
-                            <option value="<?= $jumlah ?>" <?= (int) ($perPage ?? 5) === $jumlah ? 'selected' : '' ?>><?= $jumlah ?> data</option>
-                        <?php endforeach; ?>
-                    </select>
-                </div>
-                <div class="col-12 d-flex gap-2 mt-3">
-                    <button class="btn btn-outline-brand" type="submit">Terapkan Filter</button>
-                    <?php if (! empty($keyword) || ! empty($status) || ($sort ?? 'terbaru') !== 'terbaru' || (int) ($perPage ?? 5) !== 5): ?>
+                <div class="col-md-2 d-grid gap-2">
+                    <button class="btn btn-outline-brand" type="submit">Terapkan</button>
+                    <?php if (! empty($keyword) || ! empty($status) || ($sort ?? 'terbaru') !== 'terbaru'): ?>
                         <a href="<?= site_url('mobil') ?>" class="btn btn-outline-secondary">Reset</a>
                     <?php endif; ?>
                 </div>
@@ -80,7 +72,7 @@
                             <td colspan="9" class="text-center text-muted py-4">Tidak ada data yang sesuai dengan filter.</td>
                         </tr>
                     <?php else: ?>
-                        <?php $no = $startNumber ?? 1; ?>
+                        <?php $no = 1; ?>
                         <?php foreach ($mobil as $m): ?>
                             <tr>
                                 <td><?= $no++ ?></td>
@@ -100,7 +92,6 @@
                                     <span class="badge-status badge-<?= $m['status'] === 'Tersedia' ? 'tersedia' : 'disewa' ?>"><?= esc($m['status']) ?></span>
                                 </td>
                                 <td class="text-end text-nowrap">
-                                    <a href="<?= site_url('mobil/detail/' . $m['id_mobil']) ?>" class="btn btn-sm btn-outline-brand">Detail</a>
                                     <a href="<?= site_url('mobil/edit/' . $m['id_mobil']) ?>" class="btn btn-sm btn-outline-secondary">Edit</a>
                                     <a href="<?= site_url('mobil/delete/' . $m['id_mobil']) ?>" class="btn btn-sm btn-outline-danger" onclick="return confirm('Hapus data mobil \'<?= esc($m['nama_mobil'], 'js') ?>\'?')">Hapus</a>
                                 </td>
@@ -109,17 +100,6 @@
                     <?php endif; ?>
                 </tbody>
             </table>
-        </div>
-    </div>
-
-    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mt-4">
-        <div class="text-muted small">
-            Total data sesuai filter: <strong><?= $totalMobil ?? 0 ?></strong>
-        </div>
-        <div>
-            <?php if (isset($pager)): ?>
-                <?= $pager->only(['q', 'status', 'sort', 'per_page'])->links('mobil', 'bootstrap_full') ?>
-            <?php endif; ?>
         </div>
     </div>
 </div>
