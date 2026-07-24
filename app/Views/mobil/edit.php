@@ -17,10 +17,6 @@
 
             <div class="card border-0 shadow-sm">
                 <div class="card-body p-4">
-                    <?php if (! empty($mobil['foto'])): ?>
-                        <img src="<?= base_url('uploads/' . $mobil['foto']) ?>" class="mb-3 rounded" style="width:100%;max-height:220px;object-fit:cover;" alt="">
-                    <?php endif; ?>
-
                     <form action="<?= site_url('mobil/update/' . $mobil['id_mobil']) ?>" method="post" enctype="multipart/form-data">
                         <?= csrf_field() ?>
 
@@ -61,8 +57,31 @@
                         </div>
 
                         <div class="mb-4">
-                            <label class="form-label fw-semibold">Ganti Foto (opsional)</label>
-                            <input type="file" name="foto" class="form-control" accept="image/*">
+                            <label for="foto" class="form-label fw-semibold">Ganti Foto (opsional)</label>
+                            <input
+                                type="file"
+                                name="foto"
+                                id="foto"
+                                class="form-control"
+                                accept="image/jpeg,image/png,image/webp"
+                            >
+                            <div id="fotoError" class="text-danger small mt-2 d-none"></div>
+                            <div class="form-text">Kosongkan jika tidak mengganti foto. Maksimal 2 MB.</div>
+                        </div>
+
+                        <div class="mb-4">
+                            <label class="form-label fw-semibold">
+                                <?= ! empty($mobil['foto']) ? 'Foto Saat Ini / Preview Baru' : 'Preview Foto Baru' ?>
+                            </label>
+                            <div id="previewWrapper" class="border rounded p-2 bg-light text-center <?= empty($mobil['foto']) ? 'd-none' : '' ?>">
+                                <img
+                                    id="previewFoto"
+                                    src="<?= ! empty($mobil['foto']) ? base_url('uploads/' . $mobil['foto']) : '' ?>"
+                                    alt="Preview foto mobil"
+                                    class="img-fluid rounded"
+                                    style="max-height: 280px; object-fit: contain;"
+                                >
+                            </div>
                         </div>
 
                         <div class="d-flex gap-2">
@@ -75,5 +94,66 @@
         </div>
     </div>
 </div>
+
+<script>
+(() => {
+    const input = document.getElementById('foto');
+    const preview = document.getElementById('previewFoto');
+    const wrapper = document.getElementById('previewWrapper');
+    const error = document.getElementById('fotoError');
+    const originalSrc = preview?.getAttribute('src') ?? '';
+    const allowedTypes = ['image/jpeg', 'image/png', 'image/webp'];
+    const maxSize = 2 * 1024 * 1024;
+
+    if (!input || !preview || !wrapper || !error) {
+        return;
+    }
+
+    const restoreOriginal = () => {
+        if (originalSrc !== '') {
+            preview.src = originalSrc;
+            wrapper.classList.remove('d-none');
+            return;
+        }
+
+        preview.removeAttribute('src');
+        wrapper.classList.add('d-none');
+    };
+
+    input.addEventListener('change', () => {
+        error.classList.add('d-none');
+        error.textContent = '';
+
+        const file = input.files?.[0];
+        if (!file) {
+            restoreOriginal();
+            return;
+        }
+
+        if (!allowedTypes.includes(file.type)) {
+            error.textContent = 'Format gambar harus JPG, PNG, atau WEBP.';
+            error.classList.remove('d-none');
+            input.value = '';
+            restoreOriginal();
+            return;
+        }
+
+        if (file.size > maxSize) {
+            error.textContent = 'Ukuran gambar maksimal 2 MB.';
+            error.classList.remove('d-none');
+            input.value = '';
+            restoreOriginal();
+            return;
+        }
+
+        const reader = new FileReader();
+        reader.addEventListener('load', (event) => {
+            preview.src = String(event.target?.result ?? '');
+            wrapper.classList.remove('d-none');
+        });
+        reader.readAsDataURL(file);
+    });
+})();
+</script>
 
 <?= view('templates/footer') ?>
