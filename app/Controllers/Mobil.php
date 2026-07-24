@@ -21,6 +21,7 @@ class Mobil extends BaseController
         $keyword = trim((string) $this->request->getGet('q'));
         $status  = (string) $this->request->getGet('status');
         $sort    = (string) ($this->request->getGet('sort') ?: 'terbaru');
+        $perPage = (int) ($this->request->getGet('per_page') ?: 5);
 
         $allowedSort = ['terbaru', 'harga_asc', 'harga_desc', 'nama_asc'];
         if (! in_array($sort, $allowedSort, true)) {
@@ -31,15 +32,51 @@ class Mobil extends BaseController
             $status = '';
         }
 
+        if (! in_array($perPage, [5, 10, 20], true)) {
+            $perPage = 5;
+        }
+
+        $mobil = $this->mobilModel->getFilteredMobilPaginated(
+            $keyword,
+            $status,
+            $sort,
+            $perPage
+        );
+
+        $pager = $this->mobilModel->pager;
+        $details = $pager->getDetails('mobil');
+        $currentPage = max(1, (int) ($details['currentPage'] ?? 1));
+
         $data = [
-            'title'   => 'Kelola Data Mobil',
-            'mobil'   => $this->mobilModel->getFilteredMobil($keyword, $status, $sort),
-            'keyword' => $keyword,
-            'status'  => $status,
-            'sort'    => $sort,
+            'title'       => 'Kelola Data Mobil',
+            'mobil'       => $mobil,
+            'pager'       => $pager,
+            'keyword'     => $keyword,
+            'status'      => $status,
+            'sort'        => $sort,
+            'perPage'     => $perPage,
+            'totalMobil'  => (int) ($details['total'] ?? 0),
+            'startNumber' => (($currentPage - 1) * $perPage) + 1,
         ];
 
         return view('mobil/index', $data);
+    }
+
+    /**
+     * DETAIL - Menampilkan informasi lengkap satu mobil.
+     */
+    public function detail($id = null)
+    {
+        $mobil = $this->mobilModel->find($id);
+
+        if ($mobil === null) {
+            return redirect()->to('/mobil')->with('error', 'Data mobil tidak ditemukan.');
+        }
+
+        return view('mobil/detail', [
+            'title' => 'Detail Mobil',
+            'mobil' => $mobil,
+        ]);
     }
 
     public function create()
