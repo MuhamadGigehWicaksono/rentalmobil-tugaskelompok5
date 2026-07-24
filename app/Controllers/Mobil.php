@@ -63,6 +63,94 @@ class Mobil extends BaseController
     }
 
     /**
+     * EXPORT CSV - Mengunduh data mobil sesuai filter aktif.
+     */
+    public function exportCsv()
+    {
+        $keyword = trim((string) $this->request->getGet('q'));
+        $status  = (string) $this->request->getGet('status');
+        $sort    = (string) ($this->request->getGet('sort') ?: 'terbaru');
+
+        $allowedSort = ['terbaru', 'harga_asc', 'harga_desc', 'nama_asc'];
+        if (! in_array($sort, $allowedSort, true)) {
+            $sort = 'terbaru';
+        }
+
+        if (! in_array($status, ['', 'Tersedia', 'Disewa'], true)) {
+            $status = '';
+        }
+
+        $dataMobil = $this->mobilModel->getFilteredMobil(
+            $keyword,
+            $status,
+            $sort
+        );
+
+        $stream = fopen('php://temp', 'w+');
+
+        if ($stream === false) {
+            return redirect()
+                ->to('/mobil')
+                ->with('error', 'File CSV tidak dapat dibuat.');
+        }
+
+        // UTF-8 BOM agar karakter terbaca dengan benar di Microsoft Excel.
+        fwrite($stream, "\xEF\xBB\xBF");
+
+        fputcsv(
+            $stream,
+            [
+                'No',
+                'Nomor Polisi',
+                'Nama Mobil',
+                'Merk',
+                'Tahun',
+                'Harga Sewa per Hari',
+                'Status',
+                'Tanggal Dibuat',
+                'Tanggal Diperbarui',
+            ],
+            ';',
+            '"',
+            '\\'
+        );
+
+        foreach ($dataMobil as $index => $mobil) {
+            fputcsv(
+                $stream,
+                [
+                    $index + 1,
+                    $mobil['no_polisi'],
+                    $mobil['nama_mobil'],
+                    $mobil['merk'],
+                    $mobil['tahun'],
+                    $mobil['harga_sewa'],
+                    $mobil['status'],
+                    $mobil['created_at'] ?? '',
+                    $mobil['updated_at'] ?? '',
+                ],
+                ';',
+                '"',
+                '\\'
+            );
+        }
+
+        rewind($stream);
+        $csvContent = stream_get_contents($stream);
+        fclose($stream);
+
+        $fileName = 'data-mobil-' . date('Ymd-His') . '.csv';
+
+        return $this->response
+            ->setHeader('Content-Type', 'text/csv; charset=UTF-8')
+            ->setHeader(
+                'Content-Disposition',
+                'attachment; filename="' . $fileName . '"'
+            )
+            ->setBody($csvContent ?: '');
+    }
+
+    /**
      * DETAIL - Menampilkan informasi lengkap satu mobil.
      */
     public function detail($id = null)
