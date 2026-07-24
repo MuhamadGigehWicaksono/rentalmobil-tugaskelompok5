@@ -6,7 +6,29 @@
             <h2 class="section-title h3 mb-1">Kelola Data Mobil</h2>
             <p class="text-muted mb-0">Cari, filter, urutkan, tambah, ubah, dan hapus data armada.</p>
         </div>
-        <a href="<?= site_url('mobil/create') ?>" class="btn btn-brand">+ Tambah Mobil</a>
+        <?php
+        $exportParams = array_filter(
+            [
+                'q'      => $keyword ?? '',
+                'status' => $status ?? '',
+                'sort'   => $sort ?? 'terbaru',
+            ],
+            static fn ($value): bool => $value !== '' && $value !== null
+        );
+        $exportUrl = site_url('mobil/export-csv');
+        if ($exportParams !== []) {
+            $exportUrl .= '?' . http_build_query($exportParams);
+        }
+        ?>
+
+        <div class="d-flex gap-2">
+            <a href="<?= esc($exportUrl) ?>" class="btn btn-outline-success">
+                Export CSV
+            </a>
+            <a href="<?= site_url('mobil/create') ?>" class="btn btn-brand">
+                + Tambah Mobil
+            </a>
+        </div>
     </div>
 
     <?php if (session()->getFlashdata('success')): ?>
@@ -117,7 +139,9 @@
             Total data sesuai filter: <strong><?= $totalMobil ?? 0 ?></strong>
         </div>
         <div>
-            <?= $pager->only(['q', 'status', 'sort', 'per_page'])->links('mobil', 'bootstrap_full') ?>
+            <?php if (isset($pager)): ?>
+                <?= $pager->only(['q', 'status', 'sort', 'per_page'])->links('mobil', 'bootstrap_full') ?>
+            <?php endif; ?>
         </div>
     </div>
 </div>
